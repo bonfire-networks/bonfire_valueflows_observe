@@ -30,7 +30,7 @@ defmodule ValueFlows.Observe.Properties.GraphQLTest do
       q = create_observable_property_mutation()
       conn = user_conn(user)
       vars = %{observable_property: observable_property_input()}
-      # |> IO.inspect()
+      # 
       r =
         grumble_post_key(
           q,
@@ -55,7 +55,7 @@ defmodule ValueFlows.Observe.Properties.GraphQLTest do
         observable_property: Map.put(observable_property_input(), "id", observable_property.id)
       }
 
-      # |> IO.inspect()
+      # 
       r =
         grumble_post_key(
           q,

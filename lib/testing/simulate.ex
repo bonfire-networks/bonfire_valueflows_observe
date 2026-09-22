@@ -31,7 +31,7 @@ defmodule ValueFlows.Observe.Simulate do
     |> Map.put_new_lazy(:is_featured, &falsehood/0)
 
     # |> Map.merge(character(base))
-    # |> IO.inspect()
+    # 
   end
 
   def observation_with_req_fields(user, overrides \\ %{}) do

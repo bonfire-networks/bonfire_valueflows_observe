@@ -62,7 +62,7 @@ defmodule ValueFlows.Observe.ObservationsGraphQLTest do
       q = create_observation_mutation()
       conn = user_conn(user)
       vars = %{observation: observation_input(user)}
-      # |> IO.inspect()
+      # 
       r = grumble_post_key(q, conn, :create_observation, vars)
       assert_observation(r)
     end
@@ -78,7 +78,7 @@ defmodule ValueFlows.Observe.ObservationsGraphQLTest do
         observation: Map.put(observation_input(user), :in_scope_of, context.id)
       }
 
-      # |> IO.inspect()
+      # 
       r = grumble_post_key(q, conn, :create_observation, vars)
       assert_observation(r)
     end
@@ -96,7 +96,7 @@ defmodule ValueFlows.Observe.ObservationsGraphQLTest do
         observation: Map.put(observation_input(user), "id", observation.id)
       }
 
-      # |> IO.inspect()
+      # 
       r = grumble_post_key(q, conn, :update_observation, vars)
       assert_observation(r)
     end

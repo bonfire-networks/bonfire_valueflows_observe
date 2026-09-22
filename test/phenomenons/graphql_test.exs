@@ -35,7 +35,7 @@ defmodule ValueFlows.Observe.Phenomenons.GraphQLTest do
         observable_phenomenon: observable_phenomenon_input(observable_property)
       }
 
-      # |> IO.inspect()
+      # 
       r = grumble_post_key(q, conn, :create_observable_phenomenon, vars)
       assert_observable_phenomenon(r)
     end
@@ -60,7 +60,7 @@ defmodule ValueFlows.Observe.Phenomenons.GraphQLTest do
           )
       }
 
-      # |> IO.inspect()
+      # 
       r = grumble_post_key(q, conn, :update_observable_phenomenon, vars)
       assert_observable_phenomenon(r)
     end
