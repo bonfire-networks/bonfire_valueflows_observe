@@ -7,7 +7,7 @@ defmodule ValueFlows.Observe.Migrations do
   alias ValueFlows.Knowledge.ResourceSpecification
   alias ValueFlows.Observe.Observation
   alias ValueFlows.EconomicResource
-  alias ValueFlows.Process
+  # alias ValueFlows.Process
 
   # defp event_table(), do: Observation.__schema__(:source)
 
@@ -23,7 +23,9 @@ defmodule ValueFlows.Observe.Migrations do
       add_pointer(:has_feature_of_interest_id, :weak, Needle.Pointer, null: false)
       add_pointer(:observed_property_id, :weak, Needle.Pointer, null: false)
       add_pointer(:has_result_id, :weak, Needle.Pointer, null: false)
-      add_pointer(:observed_during_id, :weak, Process, null: true)
+      # add_pointer(:observed_during_id, :weak, Process, null: true)
+      # the table, as Process's source is a view over it and a foreign key cannot reference a view
+      add_pointer(:observed_during_id, :weak, "vf_process", null: true)
       add_pointer(:at_location_id, :weak, Bonfire.Geolocate.Geolocation, null: true)
 
       # optional context as in_scope_of
