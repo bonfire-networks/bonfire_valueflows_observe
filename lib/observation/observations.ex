@@ -161,15 +161,27 @@ defmodule ValueFlows.Observe.Observations do
     )
   end
 
-  # TODO: take the user who is performing the update
+  @doc "Updates an observation. The user must be its provider or be allowed to `:edit` it (creator, or granted `:edit`)."
   # @spec update(%Observation{}, attrs :: map) :: {:ok, Observation.t()} | {:error, Changeset.t()}
   def update(user, %Observation{} = observation, attrs) do
+    observation = preload_all(observation)
+
+    with :ok <- validate_may_update(user, observation) do
+      do_update(observation, attrs)
+    end
+  end
+
+  defp validate_may_update(user, observation) do
+    with {:error, _} <- validate_user_involvement(user, observation) do
+      ValueFlows.Util.can?(user, :edit, observation)
+    end
+  end
+
+  defp do_update(observation, attrs) do
     repo().transact_with(fn ->
-      observation = preload_all(observation)
       attrs = prepare_attrs(attrs, observation.creator)
 
-      with :ok <- validate_user_involvement(user, observation),
-           {:ok, observation} <-
+      with {:ok, observation} <-
              repo().update(Observation.update_changeset(observation, attrs)),
            {:ok, _} <- ValueFlows.Util.publish(observation, :updated) do
         {:ok, observation}
