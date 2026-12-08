@@ -8,6 +8,32 @@ defmodule ValueFlows.Observe.Classifications do
     Categories.one(filters, opts) |> from_classification()
   end
 
+  @doc """
+  Resolves a Relay connection of the categories as observable properties or phenomenons: one query per page, plus a count only when `pageInfo.totalCount` is requested.
+
+  TODO: categories are not told apart by facet yet (the previous paged lists did not either), so every category is listed.
+  """
+  def categories_connection(args, info) do
+    query =
+      Bonfire.Classify.Category.Queries.query(Bonfire.Classify.Category, [
+        :default,
+        user: Bonfire.API.GraphQL.current_user(info)
+      ])
+
+    with {:ok, connection} <-
+           Bonfire.API.GraphQL.Pagination.connection_paginate_with_count(query, args, info) do
+      {:ok,
+       update_in(connection.edges, fn edges ->
+         # one preload for the page, so `from_classification/1` finds them loaded
+         nodes = repo().maybe_preload(Enum.map(edges, & &1.node), [:profile, :extra_info, :tree])
+
+         edges
+         |> Enum.zip(nodes)
+         |> Enum.map(fn {edge, node} -> %{edge | node: from_classification(node)} end)
+       end)}
+    end
+  end
+
   def create(user, attrs, facet, extra_info \\ nil) do
     Categories.create(
       user,
@@ -57,11 +83,14 @@ defmodule ValueFlows.Observe.Classifications do
 
   def flatten(obj) do
     # IO.inspect(obj)
-    obj = repo().maybe_preload(obj, :profile)
+    obj = repo().maybe_preload(obj, [:profile, :extra_info, :tree])
 
     obj
     |> Map.merge(Map.get(obj, :extra_info) || %{})
     |> Map.merge(Map.get(obj, :profile, %{}))
+    # a phenomenon's `formula_quantifier` is kept in the `info` of its `extra_info`, and its choice of property is the parent in the category's tree
+    |> Enums.maybe_put(:formula_quantifier, e(obj, :extra_info, :info, "formula_quantifier", nil))
+    |> Enums.maybe_put(:parent_category_id, e(obj, :tree, :parent_id, nil))
 
     # |> Map.merge(Map.get(obj, :character))
   end

@@ -12,6 +12,7 @@ defmodule ValueFlows.Observe.Observations do
 
   @user Application.compile_env!(:bonfire, :user_schema)
 
+  alias ValueFlows.Util
   alias ValueFlows.Observe.Observation
   alias ValueFlows.Observe.EconomicResource.EconomicResources
   alias ValueFlows.Observe.Observation.Queries
@@ -142,10 +143,11 @@ defmodule ValueFlows.Observe.Observations do
              validate_provider_is_primary_accountable(new_observation_attrs),
            {:ok, observation} <-
              repo().insert(Observation.create_changeset_validate(cs)),
-           observation = preload_all(observation),
+           # published before its associations are loaded, as the other VF types are: a loaded scope is a pointer, and `feed_ids` takes the list of recipients with the provider (a user), which it cannot preload together; the bare `context_id` it takes as it is
            act_attrs = %{verb: "created", is_local: true},
            {:ok, activity} <-
-             ValueFlows.Util.publish(creator, :observe, observation, attrs: attrs) do
+             ValueFlows.Util.publish(creator, :observe, observation, attrs: attrs),
+           observation = preload_all(observation) do
         indexing_object_format(observation)
         |> ValueFlows.Util.index_for_search(creator)
 

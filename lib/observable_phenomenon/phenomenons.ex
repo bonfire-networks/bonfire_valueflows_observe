@@ -12,10 +12,10 @@ defmodule ValueFlows.Observe.ObservablePhenomenons do
       user,
       Map.put_new(attrs, :parent_category, observable_property_id),
       facet(),
-      %{
-        # choice_of: observable_property_id, # using parent_category instead
-        formula_quantifier: Map.get(attrs, :formula_quantifier)
-      }
+      # `ExtraInfo` casts only `summary` and `info`, so the quantifier goes in `info`
+      if(formula_quantifier = Map.get(attrs, :formula_quantifier),
+        do: %{info: %{"formula_quantifier" => formula_quantifier}}
+      )
     )
   end
 

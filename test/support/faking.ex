@@ -31,29 +31,91 @@ defmodule ValueFlows.Observe.Test.Faking do
     extra ++ ~w(id note)a
   end
 
-  def observations_query(options \\ []) do
-    params =
-      [
-        after: list_type(:cursor),
-        before: list_type(:cursor),
-        limit: :int
-      ] ++ Keyword.get(options, :params, [])
+  # TODO: unused since the `observations` list and the `observationsPages` field were replaced by the `observations` connection (see `fetch_connection/3`)
+  # def observations_query(options \\ []) do
+  #   params =
+  #     [
+  #       after: list_type(:cursor),
+  #       before: list_type(:cursor),
+  #       limit: :int
+  #     ] ++ Keyword.get(options, :params, [])
+  #
+  #   gen_query(&observations_subquery/1, [{:params, params} | options])
+  # end
+  #
+  # def observations_subquery(options \\ []) do
+  #   args = [
+  #     after: var(:after),
+  #     before: var(:before),
+  #     limit: var(:limit)
+  #   ]
+  #
+  #   page_subquery(
+  #     :observations_pages,
+  #     &observation_fields/1,
+  #     [{:args, args} | options]
+  #   )
+  # end
 
-    gen_query(&observations_subquery/1, [{:params, params} | options])
+  @doc "Runs the Relay connection query for the root field `field` (a camelCase string) with the variables `first`, `after`, `last` and `before`, and returns the connection (edges and pageInfo)."
+  def fetch_connection(conn, field, vars) do
+    query = """
+    query test($first: Int, $after: String, $last: Int, $before: String) {
+      #{field}(first: $first, after: $after, last: $last, before: $before) {
+        edges { cursor node { id } }
+        pageInfo { startCursor endCursor hasPreviousPage hasNextPage totalCount }
+      }
+    }
+    """
+
+    import ExUnit.Assertions
+
+    assert %{"data" => %{^field => connection}} =
+             ValueFlows.Observe.Test.ConnHelpers.gql_post_200(conn, %{
+               query: query,
+               variables: vars
+             })
+
+    connection
   end
 
-  def observations_subquery(options \\ []) do
-    args = [
-      after: var(:after),
-      before: var(:before),
-      limit: var(:limit)
-    ]
+  @doc "Asserts the Relay paging of the root connection `field` for `conn`'s user, who must see exactly the items with `expected_ids` (at least 5): `first: 2` gives 2 edges, `hasNextPage` and a string `endCursor`; `after: endCursor` gives the following items without the cursor's item; `totalCount` counts all of them."
+  def assert_connection_paging(conn, field, expected_ids) do
+    import ExUnit.Assertions
+    ids = fn connection -> Enum.map(connection["edges"], & &1["node"]["id"]) end
 
-    page_subquery(
-      :observations_pages,
-      &observation_fields/1,
-      [{:args, args} | options]
-    )
+    all_ids = ids.(fetch_connection(conn, field, %{first: 20}))
+    assert Enum.sort(all_ids) == Enum.sort(expected_ids)
+
+    page1 = fetch_connection(conn, field, %{first: 2})
+    assert [%{"cursor" => cursor}, _] = page1["edges"]
+    assert is_binary(cursor)
+    assert %{"hasNextPage" => true, "endCursor" => end_cursor} = page1["pageInfo"]
+    assert is_binary(end_cursor)
+    assert ids.(page1) == Enum.take(all_ids, 2)
+
+    page2 = fetch_connection(conn, field, %{first: 2, after: end_cursor})
+    assert ids.(page2) == Enum.slice(all_ids, 2, 2)
+    refute List.last(ids.(page1)) in ids.(page2)
+    assert page2["pageInfo"]["hasPreviousPage"] == true
+
+    assert fetch_connection(conn, field, %{first: 1})["pageInfo"]["totalCount"] ==
+             length(expected_ids)
+  end
+
+  @doc "Asserts that the root query field `old_field` is gone while `field` is listed (from introspection)."
+  def assert_old_field_gone(conn, field, old_field) do
+    import ExUnit.Assertions
+
+    assert %{"data" => %{"__schema" => %{"queryType" => %{"fields" => fields}}}} =
+             ValueFlows.Observe.Test.ConnHelpers.gql_post_200(conn, %{
+               query: "{ __schema { queryType { fields { name } } } }"
+             })
+
+    names = Enum.map(fields, & &1["name"])
+    assert field in names, "control: the connection field is there"
+    assert "observation" in names, "control: other fields are listed"
+    refute old_field in names
   end
 
   def create_observation_mutation(options \\ []) do
@@ -150,32 +212,33 @@ defmodule ValueFlows.Observe.Test.Faking do
     gen_query(:id, &observable_property_subquery/1, options)
   end
 
-  def observable_properties_pages_query(options \\ []) do
-    params =
-      [
-        after: list_type(:cursor),
-        before: list_type(:cursor),
-        limit: :int
-      ] ++ Keyword.get(options, :params, [])
-
-    gen_query(&observable_properties_pages_subquery/1, [
-      {:params, params} | options
-    ])
-  end
-
-  def observable_properties_pages_subquery(options \\ []) do
-    args = [
-      after: var(:after),
-      before: var(:before),
-      limit: var(:limit)
-    ]
-
-    page_subquery(
-      :observable_properties_pages,
-      &observable_property_fields/1,
-      [{:args, args} | options]
-    )
-  end
+  # TODO: unused since the `observablePropertiesPages` field was replaced by the `observableProperties` connection (see `fetch_connection/3`)
+  # def observable_properties_pages_query(options \\ []) do
+  #   params =
+  #     [
+  #       after: list_type(:cursor),
+  #       before: list_type(:cursor),
+  #       limit: :int
+  #     ] ++ Keyword.get(options, :params, [])
+  #
+  #   gen_query(&observable_properties_pages_subquery/1, [
+  #     {:params, params} | options
+  #   ])
+  # end
+  #
+  # def observable_properties_pages_subquery(options \\ []) do
+  #   args = [
+  #     after: var(:after),
+  #     before: var(:before),
+  #     limit: var(:limit)
+  #   ]
+  #
+  #   page_subquery(
+  #     :observable_properties_pages,
+  #     &observable_property_fields/1,
+  #     [{:args, args} | options]
+  #   )
+  # end
 
   def create_observable_property_mutation(options \\ []) do
     gen_mutation(
@@ -246,9 +309,8 @@ defmodule ValueFlows.Observe.Test.Faking do
       observable_property2,
       :assert_observable_property,
       [
-        :label,
-        :published_at,
-        :disabled_at
+        :label
+        # a category has neither `published_at` (being removed across Bonfire) nor `disabled_at` (commented out of its schema)
       ]
     )
   end
@@ -282,32 +344,33 @@ defmodule ValueFlows.Observe.Test.Faking do
     gen_query(:id, &observable_phenomenon_subquery/1, options)
   end
 
-  def observable_phenomenon_pages_query(options \\ []) do
-    params =
-      [
-        after: list_type(:cursor),
-        before: list_type(:cursor),
-        limit: :int
-      ] ++ Keyword.get(options, :params, [])
-
-    gen_query(&observable_phenomenon_pages_subquery/1, [
-      {:params, params} | options
-    ])
-  end
-
-  def observable_phenomenon_pages_subquery(options \\ []) do
-    args = [
-      after: var(:after),
-      before: var(:before),
-      limit: var(:limit)
-    ]
-
-    page_subquery(
-      :observable_phenomenon_pages,
-      &observable_phenomenon_fields/1,
-      [{:args, args} | options]
-    )
-  end
+  # TODO: unused since the `observablePhenomenonPages` field was replaced by the `observablePhenomenons` connection (see `fetch_connection/3`)
+  # def observable_phenomenon_pages_query(options \\ []) do
+  #   params =
+  #     [
+  #       after: list_type(:cursor),
+  #       before: list_type(:cursor),
+  #       limit: :int
+  #     ] ++ Keyword.get(options, :params, [])
+  #
+  #   gen_query(&observable_phenomenon_pages_subquery/1, [
+  #     {:params, params} | options
+  #   ])
+  # end
+  #
+  # def observable_phenomenon_pages_subquery(options \\ []) do
+  #   args = [
+  #     after: var(:after),
+  #     before: var(:before),
+  #     limit: var(:limit)
+  #   ]
+  #
+  #   page_subquery(
+  #     :observable_phenomenon_pages,
+  #     &observable_phenomenon_fields/1,
+  #     [{:args, args} | options]
+  #   )
+  # end
 
   def create_observable_phenomenon_mutation(options \\ []) do
     gen_mutation(
@@ -402,9 +465,8 @@ defmodule ValueFlows.Observe.Test.Faking do
       :assert_observable_phenomenon,
       [
         :label,
-        :formula_quantifier,
-        :published_at,
-        :disabled_at
+        :formula_quantifier
+        # a category has neither `published_at` (being removed across Bonfire) nor `disabled_at` (commented out of its schema)
       ]
     )
   end

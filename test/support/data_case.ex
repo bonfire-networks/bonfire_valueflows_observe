@@ -22,7 +22,12 @@ defmodule ValueFlows.Observe.DataCase do
       import Ecto.Changeset
       import Ecto.Query
 
-      Bonfire.Common.Extend.quoted_import_if_enabled(Bonfire.Me.Fake)
+      # TODO: `quoted_import_if_enabled` imports nothing when the tests run from the app, so `fake_user!` was undefined
+      # Bonfire.Common.Extend.quoted_import_if_enabled(Bonfire.Me.Fake)
+      import Bonfire.Me.Fake
+
+      # the GraphQL API tests call `user_conn` and `grumble_post_key`
+      import ValueFlows.Observe.Test.ConnHelpers
       # import ValueFlows.Observe.DataCase
 
       @moduletag :backend
@@ -33,6 +38,9 @@ defmodule ValueFlows.Observe.DataCase do
     import Bonfire.Common.Config, only: [repo: 0]
 
     Bonfire.Common.Test.Interactive.setup_test_repo(tags)
+
+    # a new observable property or phenomenon is filed under the seeded root, and creating one is refused when the root is missing
+    ValueFlows.Observe.Seeds.up(nil)
 
     :ok
   end

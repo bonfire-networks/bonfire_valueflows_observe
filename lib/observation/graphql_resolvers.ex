@@ -12,7 +12,7 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
 
     alias Bonfire.API.GraphQL.ResolveField
     alias Bonfire.API.GraphQL.ResolvePages
-    alias Bonfire.API.GraphQL.ResolveRootPage
+    # alias Bonfire.API.GraphQL.ResolveRootPage
     alias Bonfire.API.GraphQL.FetchPage
 
     alias ValueFlows.Observe.Observation
@@ -30,23 +30,31 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
       })
     end
 
-    def observations(page_opts, info) do
-      # IO.inspect(page_opts)
-      ResolveRootPage.run(%ResolveRootPage{
-        module: __MODULE__,
-        fetcher: :fetch_observations,
-        page_opts: page_opts,
-        info: info,
-        # popularity
-        cursor_validators: [
-          &(is_integer(&1) and &1 >= 0),
-          &Needle.UID.cast/1
-        ]
-      })
-    end
+    # TODO: unused since the `observationsPages` field was replaced by the `observations` connection
+    # def observations(page_opts, info) do
+    #   # IO.inspect(page_opts)
+    #   ResolveRootPage.run(%ResolveRootPage{
+    #     module: __MODULE__,
+    #     fetcher: :fetch_observations,
+    #     page_opts: page_opts,
+    #     info: info,
+    #     # popularity
+    #     cursor_validators: [
+    #       &(is_integer(&1) and &1 >= 0),
+    #       &Needle.UID.cast/1
+    #     ]
+    #   })
+    # end
 
-    def all_observations(_, _) do
-      Observations.many([:default])
+    # TODO: unused since the `observations(start, limit)` list was replaced by the `observations` connection
+    # def all_observations(_, _) do
+    #   Observations.many([:default])
+    # end
+
+    @doc "Resolves the `observations` Relay connection: one query per page, plus a count only when `pageInfo.totalCount` is requested."
+    def observations_connection(args, info) do
+      Queries.query(Observation, [:default, user: GraphQL.current_user(info)])
+      |> GraphQL.Pagination.connection_paginate_with_count(args, info)
     end
 
     ## fetchers
@@ -70,19 +78,20 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
       })
     end
 
-    def fetch_observations(page_opts, info) do
-      FetchPage.run(%FetchPage{
-        queries: ValueFlows.Observe.Observation.Queries,
-        query: ValueFlows.Observe.Observation,
-        page_opts: page_opts,
-        cursor_fn: & &1.id,
-        base_filters: [
-          :default,
-          user: GraphQL.current_user(info)
-        ],
-        data_filters: Bonfire.API.GraphQL.fetch_data_filters(info)
-      })
-    end
+    # TODO: unused since the `observationsPages` field was replaced by the `observations` connection
+    # def fetch_observations(page_opts, info) do
+    #   FetchPage.run(%FetchPage{
+    #     queries: ValueFlows.Observe.Observation.Queries,
+    #     query: ValueFlows.Observe.Observation,
+    #     page_opts: page_opts,
+    #     cursor_fn: & &1.id,
+    #     base_filters: [
+    #       :default,
+    #       user: GraphQL.current_user(info)
+    #     ],
+    #     data_filters: Bonfire.API.GraphQL.fetch_data_filters(info)
+    #   })
+    # end
 
     def has_result_edge(%{result_measure: %{id: id} = result} = _thing, _, _)
         when not is_nil(id) do

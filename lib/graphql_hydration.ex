@@ -53,26 +53,35 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
         },
         valueflows_observe_queries: %{
           observations: [
-            resolve: &ObservationsResolvers.all_observations/2
+            resolve: &ObservationsResolvers.observations_connection/2
           ],
-          observations_pages: [
-            resolve: &ObservationsResolvers.observations/2
-          ],
+          # TODO: removed with the `observationsPages` field, which the `observations` connection replaces
+          # observations_pages: [
+          #   resolve: &ObservationsResolvers.observations/2
+          # ],
           observation: [
             resolve: &ObservationsResolvers.observation/2
           ],
-          observable_properties_pages: [
-            resolve: &ObservablePropertiesGraphQL.observable_properties/2
+          observable_properties: [
+            resolve: &ValueFlows.Observe.Classifications.categories_connection/2
           ],
+          # TODO: removed with the `observablePropertiesPages` field, which the `observableProperties` connection replaces
+          # observable_properties_pages: [
+          #   resolve: &ObservablePropertiesGraphQL.observable_properties/2
+          # ],
           # all_observable_properties: [
           #   resolve: &ObservablePropertiesGraphQL.all_observable_properties/2
           # ],
           observable_property: [
             resolve: &ObservablePropertiesGraphQL.observable_property/2
           ],
-          observable_phenomenon_pages: [
-            resolve: &ObservablePhenomenonsGraphQL.observable_phenomenons/2
+          observable_phenomenons: [
+            resolve: &ValueFlows.Observe.Classifications.categories_connection/2
           ],
+          # TODO: removed with the `observablePhenomenonPages` field, which the `observablePhenomenons` connection replaces
+          # observable_phenomenon_pages: [
+          #   resolve: &ObservablePhenomenonsGraphQL.observable_phenomenons/2
+          # ],
           # all_observable_phenomenons: [
           #   resolve: &ObservablePhenomenonsGraphQL.all_observable_phenomenons/2
           # ],

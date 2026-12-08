@@ -38,46 +38,46 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
       with {:ok, user} <- GraphQL.current_user_or_not_logged_in(info),
            {:ok, observable_phenomenon} <-
              Bonfire.Classify.Categories.one(id: id, current_user: user),
-           # TODO: check permissions
+           # `soft_delete/2` checks that the user may update the category
            {:ok, _} <-
-             Bonfire.Classify.Categories.soft_delete(observable_phenomenon) do
+             Bonfire.Classify.Categories.soft_delete(observable_phenomenon, user) do
         {:ok, true}
       end
     end
 
-    # with pagination
-    def observable_phenomenons(page_opts, info) do
-      # TODO: query ONLY catagories with facet==ObservablePhenomenon
-      pages =
-        if Bonfire.Common.Extend.module_enabled?(Bonfire.Classify.GraphQL.CategoryResolver) do
-          with {:ok, pages} <-
-                 Bonfire.Classify.GraphQL.CategoryResolver.categories(
-                   Map.put(
-                     page_opts,
-                     :facet,
-                     ValueFlows.Observe.ObservablePhenomenons.facet()
-                   ),
-                   info
-                 ) do
-            items =
-              Enum.map(
-                pages.edges,
-                &(&1
-                  |> ValueFlows.Observe.Classifications.from_classification())
-              )
-
-            %{pages | edges: items}
-          end
-        else
-          %{
-            edges: [],
-            page_info: nil,
-            total_count: 0
-          }
-        end
-
-      {:ok, pages}
-    end
+    # TODO: unused since the `observablePhenomenonPages` field was replaced by the `observablePhenomenons` connection
+    # def observable_phenomenons(page_opts, info) do
+    #   # TODO: query ONLY catagories with facet==ObservablePhenomenon
+    #   pages =
+    #     if Bonfire.Common.Extend.module_enabled?(Bonfire.Classify.GraphQL.CategoryResolver) do
+    #       with {:ok, pages} <-
+    #              Bonfire.Classify.GraphQL.CategoryResolver.categories(
+    #                Map.put(
+    #                  page_opts,
+    #                  :facet,
+    #                  ValueFlows.Observe.ObservablePhenomenons.facet()
+    #                ),
+    #                info
+    #              ) do
+    #         items =
+    #           Enum.map(
+    #             pages.edges,
+    #             &(&1
+    #               |> ValueFlows.Observe.Classifications.from_classification())
+    #           )
+    #
+    #         %{pages | edges: items}
+    #       end
+    #     else
+    #       %{
+    #         edges: [],
+    #         page_info: nil,
+    #         total_count: 0
+    #       }
+    #     end
+    #
+    #   {:ok, pages}
+    # end
 
     # without pagination
     # def all_observable_phenomenons(%{}, info) do
@@ -88,9 +88,8 @@ if Code.ensure_loaded?(Bonfire.API.GraphQL) do
       ValueFlows.Observe.ObservablePhenomenons.one(id: id)
     end
 
-    def formula_quantifier_edge(%{"formula_quantifier" => num} = _thing, _, _)
+    def formula_quantifier_edge(%{formula_quantifier: num} = _thing, _, _)
         when not is_nil(num) do
-      # IO.inspect(formula_quantifier_edge: num)
       {:ok, num}
     end
 

@@ -37,9 +37,7 @@ defmodule ValueFlows.Observe.PropertiesTest do
     end
 
     test "creates a new observable_property within the taxonomy" do
-      # requires seeds
-      ValueFlows.Observe.Seeds.up(nil)
-
+      # the seeds run in the case's setup
       user = fake_user!()
 
       assert {:ok, observable_property} = ObservableProperties.create(user, observable_property())

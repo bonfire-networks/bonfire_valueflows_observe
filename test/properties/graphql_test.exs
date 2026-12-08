@@ -76,25 +76,38 @@ defmodule ValueFlows.Observe.Properties.GraphQLTest do
       q = delete_observable_property_mutation()
       conn = user_conn(user)
 
+      fetch_q = observable_property_query()
+
+      assert_observable_property(
+        grumble_post_key(fetch_q, conn, :observable_property, %{id: observable_property.id})
+      )
+
       assert grumble_post_key(q, conn, :delete_observable_property, %{
                id: observable_property.id
              })
+
+      assert [%{"status" => 404}] =
+               grumble_post_errors(fetch_q, conn, %{id: observable_property.id})
     end
 
-    test "fetches a page of observable_properties" do
+    test "pages through the observable properties, and counts them" do
       user = fake_user!()
       observable_properties = some(5, fn -> fake_observable_property!(user) end)
-      after_observable_property = List.first(observable_properties)
 
-      q = observable_properties_pages_query()
-      conn = user_conn(user)
-      # vars = %{after: after_observable_property.id, limit: 2}
-      vars = %{limit: 2}
+      # the connection lists every category, as it is not told apart by facet yet, so the seeded root they are filed under is listed with them
+      assert_connection_paging(
+        user_conn(user),
+        "observableProperties",
+        [ValueFlows.Observe.ObservableProperties.id() | Enum.map(observable_properties, & &1.id)]
+      )
+    end
 
-      assert %{"edges" => fetched} = grumble_post_key(q, conn, :observable_properties_pages, vars)
-
-      assert Enum.count(fetched) == 2
-      # assert List.first(fetched)["id"] == after_observable_property.id
+    test "the old observablePropertiesPages field is gone" do
+      assert_old_field_gone(
+        user_conn(fake_user!()),
+        "observableProperties",
+        "observablePropertiesPages"
+      )
     end
   end
 end

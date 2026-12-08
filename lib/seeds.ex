@@ -21,6 +21,28 @@ defmodule ValueFlows.Observe.Seeds do
     )
 
     # Classifications.create(nil, %{id: ObservablePhenomenons.id()}, "Facet")
+
+    grant_create_to_local_users()
+  end
+
+  @doc """
+  Lets local users create categories under the seeded root (a new observable property is filed under it), which nobody may do by default: the root has no creator and its preset grants only see, read and interact. Granting again changes nothing, so it also fits a root seeded earlier.
+  """
+  def grant_create_to_local_users() do
+    root = ObservableProperties.id()
+
+    with {:ok, acl} <-
+           Bonfire.Boundaries.Acls.get_or_create_object_custom_acl(root,
+             skip_boundary_check: true
+           ) do
+      Bonfire.Boundaries.Grants.grant(
+        Bonfire.Boundaries.Circles.get_id!(:local),
+        acl,
+        :create,
+        true,
+        skip_boundary_check: true
+      )
+    end
   end
 
   def down(_repo) do

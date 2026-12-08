@@ -40,6 +40,31 @@ defmodule ValueFlows.Observe.Phenomenons.GraphQLTest do
       assert_observable_phenomenon(r)
     end
 
+    test "a created observable_phenomenon's formula_quantifier is stored and read back" do
+      user = fake_user!()
+      observable_property = fake_observable_property!(user)
+      conn = user_conn(user)
+
+      input = observable_phenomenon_input(observable_property, %{"formulaQuantifier" => 2.5})
+
+      created =
+        grumble_post_key(
+          create_observable_phenomenon_mutation(),
+          conn,
+          :create_observable_phenomenon,
+          %{
+            observable_phenomenon: input
+          }
+        )
+
+      assert created["formulaQuantifier"] == 2.5
+
+      assert 2.5 ==
+               grumble_post_key(observable_phenomenon_query(), conn, :observable_phenomenon, %{
+                 id: created["id"]
+               })["formulaQuantifier"]
+    end
+
     test "updates an existing observable_phenomenon" do
       user = fake_user!()
       observable_property = fake_observable_property!(user)
@@ -72,27 +97,45 @@ defmodule ValueFlows.Observe.Phenomenons.GraphQLTest do
       q = delete_observable_phenomenon_mutation()
       conn = user_conn(user)
 
+      fetch_q = observable_phenomenon_query()
+
+      assert_observable_phenomenon(
+        grumble_post_key(fetch_q, conn, :observable_phenomenon, %{id: observable_phenomenon.id})
+      )
+
       assert grumble_post_key(q, conn, :delete_observable_phenomenon, %{
                id: observable_phenomenon.id
              })
+
+      assert [%{"status" => 404}] =
+               grumble_post_errors(fetch_q, conn, %{id: observable_phenomenon.id})
     end
 
-    test "fetches a page of observable_phenomenons" do
+    test "pages through the observable phenomenons, and counts them" do
       user = fake_user!()
 
-      observable_phenomenons = some(5, fn -> fake_observable_phenomenon!(user) end)
+      observable_property = fake_observable_property!(user)
 
-      after_observable_phenomenon = List.first(observable_phenomenons)
+      observable_phenomenons =
+        some(5, fn -> fake_observable_phenomenon!(user, observable_property) end)
 
-      q = observable_phenomenon_pages_query()
-      conn = user_conn(user)
-      # vars = %{after: after_observable_phenomenon.id, limit: 2}
-      vars = %{limit: 2}
+      # the connection lists every category, as it is not told apart by facet yet, so the property they are of, and the seeded root it is filed under, are listed with them
+      assert_connection_paging(
+        user_conn(user),
+        "observablePhenomenons",
+        [
+          ValueFlows.Observe.ObservableProperties.id(),
+          observable_property.id | Enum.map(observable_phenomenons, & &1.id)
+        ]
+      )
+    end
 
-      assert %{"edges" => fetched} = grumble_post_key(q, conn, :observable_phenomenon_pages, vars)
-
-      assert Enum.count(fetched) == 2
-      # assert List.first(fetched)["id"] == after_observable_phenomenon.id
+    test "the old observablePhenomenonPages field is gone" do
+      assert_old_field_gone(
+        user_conn(fake_user!()),
+        "observablePhenomenons",
+        "observablePhenomenonPages"
+      )
     end
   end
 end

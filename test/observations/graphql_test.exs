@@ -38,20 +38,16 @@ defmodule ValueFlows.Observe.ObservationsGraphQLTest do
     end
   end
 
-  describe "observationsPages" do
-    test "fetches a page of observations" do
+  describe "observations connection" do
+    test "pages through the observations, and counts them" do
       user = fake_user!()
       observations = some(5, fn -> fake_observation!(user) end)
-      after_observation = List.first(observations)
 
-      q = observations_query()
-      conn = user_conn(user)
-      vars = %{after: after_observation.id, limit: 2}
+      assert_connection_paging(user_conn(user), "observations", Enum.map(observations, & &1.id))
+    end
 
-      assert %{"edges" => fetched} = grumble_post_key(q, conn, :observations_pages, vars)
-
-      assert Enum.count(fetched) == 2
-      assert List.first(fetched)["id"] == after_observation.id
+    test "the old observationsPages field is gone" do
+      assert_old_field_gone(user_conn(fake_user!()), "observations", "observationsPages")
     end
   end
 
